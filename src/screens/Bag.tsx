@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../App';
 import { remove, save, seedBag, useCollection } from '../data';
+import { BAG_TIPS, BAG_TIPS_URL } from '../bagTips';
 import { BagItem } from '../types';
 import { matches, md } from '../util';
 import { DeleteButton, Empty, Fab, Field, Icon, SearchBox, Seg, Sheet, useToast } from '../ui';
@@ -21,6 +22,7 @@ export default function Bag() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<BagItem | 'new' | null>(null);
+  const [tips, setTips] = useState(false);
   const [seeding, setSeeding] = useState(true);
 
   // 처음 여는 가족이면 기본 목록을 한 번만 넣음
@@ -50,7 +52,8 @@ export default function Bag() {
     <div className="page bag">
       <div className="title-row">
         <h1>출산가방</h1>
-        <span className="muted">수납 {packed} / {rows.length}</span>
+        <span className="muted push">수납 {packed} / {rows.length}</span>
+        <button type="button" className="btn-ghost bag-tip-btn" aria-haspopup="dialog" onClick={() => setTips(true)}>용도·꿀팁</button>
       </div>
       <SearchBox value={q} onChange={setQ} placeholder="물품·분류·메모 검색" />
       {!q ? (
@@ -88,8 +91,31 @@ export default function Bag() {
       })}
 
       <Fab label="물품 추가" onClick={() => setEditing('new')} />
+      <TipsSheet open={tips} onClose={() => setTips(false)} />
       <BagSheet editing={editing} cats={cats} onClose={() => setEditing(null)} />
     </div>
+  );
+}
+
+/** 참고: 제목을 누르면 펼쳐짐 */
+function TipsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={open} onClose={onClose}>
+      <div className="sheet-head">
+        <div className="sheet-title">용도·꿀팁</div>
+        <button type="button" className="icon-btn" aria-label="닫기" onClick={onClose}><Icon name="x" /></button>
+      </div>
+      <div className="hint">병원마다 제공되는 물품이 달라요. 입원안내문을 꼭 확인하세요. 아래는 글쓴이의 경험이라, 약과 통증은 의료진에게 물어보세요.</div>
+      <div className="tips">
+        {BAG_TIPS.map((t) => (
+          <details key={t.title}>
+            <summary>{t.title}<Icon name="next" size={18} /></summary>
+            <ul>{t.points.map((p) => <li key={p}>{p}</li>)}</ul>
+          </details>
+        ))}
+      </div>
+      <a className="hint" href={BAG_TIPS_URL} target="_blank" rel="noreferrer">출처: ourwish.babe 출산가방 리스트 원문 보기 ↗</a>
+    </Sheet>
   );
 }
 
