@@ -4,6 +4,7 @@ import { isUrl } from './util';
 const PATHS: Record<string, ReactNode> = {
   home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   bag: (<><path d="M6 8h12l-1 12H7z" /><path d="M9 8a3 3 0 0 1 6 0" /></>),
+  case: (<><rect x="3" y="8" width="18" height="12" rx="2" /><path d="M9 8V5h6v3M12 11.5v5M9.5 14h5" /></>),
   note: (<><path d="M5 3h10l4 4v14H5z" /><path d="M9 12h6M9 16h6" /></>),
   clip: (<><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 12l2 2 4-4" /></>),
   drop: <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />,

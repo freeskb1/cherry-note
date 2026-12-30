@@ -67,6 +67,7 @@ export default function Home() {
 
       <div className="menus">
         <a className="menu-tile" href="#/shop"><span className="ico tint-shop"><Icon name="bag" size={20} /></span>용품 준비</a>
+        <a className="menu-tile" href="#/bag"><span className="ico tint-shop"><Icon name="case" size={20} /></span>출산가방</a>
         <a className="menu-tile" href="#/notes"><span className="ico tint-note"><Icon name="note" size={20} /></span>정보 노트</a>
         <a className="menu-tile" href="#/admin"><span className="ico tint-admin"><Icon name="clip" size={20} /></span>신청·서류</a>
         <a className="menu-tile" href="#/sugar"><span className="ico tint-sugar"><Icon name="drop" size={20} /></span>혈당 일지</a>

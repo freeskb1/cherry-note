@@ -16,7 +16,7 @@ const when = (ts?: number) => (ts ? new Date(ts).toLocaleString('ko-KR') : '');
 
 /** 사람이 열어보기 좋은 엑셀 백업 (사진 제외) */
 export async function backupExcel() {
-  const [items, notes, admin, sugar] = await Promise.all([all('items'), all('notes'), all('admin'), all('sugar')]);
+  const [items, bag, notes, admin, sugar] = await Promise.all([all('items'), all('bag'), all('notes'), all('admin'), all('sugar')]);
   const wb = XLSX.utils.book_new();
   const sheet = (rows: object[], name: string) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), name);
 
@@ -29,6 +29,15 @@ export async function backupExcel() {
         구매처링크: r.place || '', 메모: r.memo || '', 수정: `${r.updatedBy || ''} ${when(r.updatedAt)}`,
       })),
     '용품 준비'
+  );
+  sheet(
+    bag
+      .sort((a, b) => (a.order ?? 9e15) - (b.order ?? 9e15))
+      .map((r) => ({
+        분류: r.category, 물품이름: r.name, 수량: r.qty || '', 수납완료: r.packed ? 'O' : '', 구매필요: r.buy ? 'O' : '',
+        메모: r.memo || '', 수정: `${r.updatedBy || ''} ${when(r.updatedAt)}`,
+      })),
+    '출산가방'
   );
   sheet(
     notes.map((r) => ({
@@ -64,7 +73,7 @@ export async function backupExcel() {
 
 /** 사진까지 포함한 전체 백업(JSON). 나중에 복원할 때 쓰는 원본 */
 export async function backupJson() {
-  const names = ['items', 'notes', 'admin', 'sugar', 'photos', 'meta'];
+  const names = ['items', 'bag', 'notes', 'admin', 'sugar', 'photos', 'meta'];
   const data: Record<string, unknown> = { exportedAt: new Date().toISOString() };
   for (const n of names) data[n] = await all(n);
   downloadBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), `준비노트_전체백업_${today()}.json`);

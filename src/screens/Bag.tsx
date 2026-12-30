@@ -1,0 +1,155 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useStore } from '../App';
+import { remove, save, seedBag, useCollection } from '../data';
+import { BagItem } from '../types';
+import { matches, md } from '../util';
+import { DeleteButton, Empty, Fab, Field, Icon, SearchBox, Seg, Sheet, useToast } from '../ui';
+
+type Filter = 'all' | 'left' | 'buy' | 'packed';
+const FILTERS: { key: Filter; label: string; test: (b: BagItem) => boolean }[] = [
+  { key: 'all', label: '전체', test: () => true },
+  { key: 'left', label: '미수납', test: (b) => !b.packed },
+  { key: 'buy', label: '구매필요', test: (b) => !!b.buy },
+  { key: 'packed', label: '수납완료', test: (b) => !!b.packed },
+];
+const ADD_CAT = '__add__';
+
+export default function Bag() {
+  const { ready: storeReady } = useStore();
+  const { rows, ready } = useCollection<BagItem>('bag');
+  const toast = useToast();
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [editing, setEditing] = useState<BagItem | 'new' | null>(null);
+  const [seeding, setSeeding] = useState(true);
+
+  // 처음 여는 가족이면 기본 목록을 한 번만 넣음
+  useEffect(() => {
+    let alive = true;
+    seedBag()
+      .catch(() => alive && toast('기본 목록을 확인하지 못했어요. 인터넷 연결을 확인해 주세요.'))
+      .finally(() => alive && setSeeding(false));
+    return () => {
+      alive = false;
+    };
+  }, [toast]);
+
+  const sorted = useMemo(
+    () => [...rows].sort((a, b) => (a.order ?? 9e15) - (b.order ?? 9e15) || (a.createdAt || 0) - (b.createdAt || 0)),
+    [rows]
+  );
+  const cats = useMemo(() => [...new Set(sorted.map((b) => b.category))], [sorted]);
+  const shown = sorted.filter((b) => (q ? matches({ name: b.name, category: b.category, qty: b.qty || '', memo: b.memo || '' }, q) : FILTERS.find((f) => f.key === filter)!.test(b)));
+  const packed = rows.filter((b) => b.packed).length;
+
+  const toggle = (b: BagItem, key: 'packed' | 'buy') => {
+    save('bag', b.id, { [key]: !b[key] }).catch(() => toast('저장하지 못했어요. 다시 눌러 주세요.'));
+  };
+
+  return (
+    <div className="page bag">
+      <div className="title-row">
+        <h1>출산가방</h1>
+        <span className="muted">수납 {packed} / {rows.length}</span>
+      </div>
+      <SearchBox value={q} onChange={setQ} placeholder="물품·분류·메모 검색" />
+      {!q ? (
+        <Seg small items={FILTERS.map((f) => ({ key: f.key, label: `${f.label} ${rows.filter(f.test).length}` }))} value={filter} onChange={setFilter} />
+      ) : (
+        <div className="hint">검색 결과 {shown.length}개</div>
+      )}
+
+      {ready && storeReady && !seeding && shown.length === 0 && (
+        <Empty title={q ? '찾는 물품이 없어요' : '물품이 없어요'} body={q ? '다른 단어로 찾아보세요.' : undefined} />
+      )}
+      {cats.map((c) => {
+        const list = shown.filter((b) => b.category === c);
+        if (!list.length) return null;
+        return (
+          <section key={c} className="bag-group">
+            <div className="bag-head">
+              <h2>{c}</h2>
+              <span>수납완료</span>
+              <span>구매필요</span>
+            </div>
+            {list.map((b) => (
+              <div key={b.id} className={'bag-row' + (b.packed ? ' packed' : '')}>
+                <button type="button" className="bag-name" onClick={() => setEditing(b)}>
+                  <span className="bag-title">{b.name}{b.qty && <span className="muted small"> {b.qty}</span>}</span>
+                  {b.memo && <span className="row-memo">{b.memo}</span>}
+                  {b.updatedBy && <span className="row-by">{b.updatedBy} · {md(b.updatedAt)}</span>}
+                </button>
+                <BagCheck on={b.packed} label={`${b.name} 수납완료`} onToggle={() => toggle(b, 'packed')} />
+                <BagCheck on={b.buy} buy label={`${b.name} 구매필요`} onToggle={() => toggle(b, 'buy')} />
+              </div>
+            ))}
+          </section>
+        );
+      })}
+
+      <Fab label="물품 추가" onClick={() => setEditing('new')} />
+      <BagSheet editing={editing} cats={cats} onClose={() => setEditing(null)} />
+    </div>
+  );
+}
+
+function BagCheck({ on, buy, label, onToggle }: { on?: boolean; buy?: boolean; label: string; onToggle: () => void }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={!!on} aria-label={label} className="bag-check" onClick={onToggle}>
+      <span className={'bag-box' + (buy ? ' buy' : '') + (on ? ' on' : '')}>{on && <Icon name="check" size={18} stroke={3} />}</span>
+    </button>
+  );
+}
+
+function BagSheet({ editing, cats, onClose }: { editing: BagItem | 'new' | null; cats: string[]; onClose: () => void }) {
+  const toast = useToast();
+  const isNew = editing === 'new';
+  const [f, setF] = useState({ name: '', category: '', qty: '', memo: '' });
+  const [newCat, setNewCat] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!editing) return;
+    const b = editing === 'new' ? null : editing;
+    setF({ name: b?.name || '', category: b?.category || cats[0] || '', qty: b?.qty || '', memo: b?.memo || '' });
+    setNewCat(!b && !cats.length ? '' : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+
+  const submit = async () => {
+    const name = f.name.trim();
+    const category = (newCat ?? f.category).trim();
+    if (!name || !category) return;
+    // 체크 상태는 건드리지 않음 (그 사이 배우자가 체크했을 수 있음)
+    await save('bag', isNew ? null : (editing as BagItem).id, { ...f, name, category, ...(isNew ? { packed: false, buy: false, order: Date.now() } : {}) });
+    toast(isNew ? '추가했어요' : '저장했어요');
+    onClose();
+  };
+
+  return (
+    <Sheet open={!!editing} onClose={onClose}>
+      <div className="sheet-head"><div className="sheet-title">{isNew ? '물품 추가' : '물품 수정'}</div></div>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <Field label="물품이름" htmlFor="bag-name"><input id="bag-name" className="fld" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></Field>
+        <Field label="분류" htmlFor="bag-cat">
+          {newCat === null ? (
+            <select id="bag-cat" className="fld" value={f.category} onChange={(e) => (e.target.value === ADD_CAT ? setNewCat('') : setF({ ...f, category: e.target.value }))}>
+              {cats.map((c) => <option key={c} value={c}>{c}</option>)}
+              <option value={ADD_CAT}>+ 새 분류 추가</option>
+            </select>
+          ) : (
+            <div className="inline">
+              <input id="bag-cat" className="fld" placeholder="새 분류 이름" value={newCat} onChange={(e) => setNewCat(e.target.value)} required />
+              {cats.length > 0 && <button type="button" className="btn-ghost" onClick={() => setNewCat(null)}>취소</button>}
+            </div>
+          )}
+        </Field>
+        <Field label="수량" htmlFor="bag-qty"><input id="bag-qty" className="fld" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></Field>
+        <Field label="메모" htmlFor="bag-memo"><textarea id="bag-memo" className="fld area" value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} /></Field>
+        <div className="actions">
+          {!isNew && editing && <DeleteButton onDelete={async () => { await remove('bag', editing.id); toast('삭제했어요'); onClose(); }} />}
+          <button type="submit" className="btn-primary grow">저장</button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}

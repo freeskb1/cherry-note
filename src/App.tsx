@@ -15,6 +15,7 @@ import { AdminTask, Household, Item, Lists, Note, Settings } from './types';
 import { Icon, ToastProvider } from './ui';
 import Home from './screens/Home';
 import Shop from './screens/Shop';
+import Bag from './screens/Bag';
 import Notes from './screens/Notes';
 import Admin from './screens/Admin';
 import SugarScreen from './screens/Sugar';
@@ -22,7 +23,7 @@ import SettingsScreen from './screens/Settings';
 import Onboarding from './screens/Onboarding';
 import { WelcomeInvite } from './screens/Family';
 
-export type Tab = 'home' | 'shop' | 'notes' | 'admin' | 'sugar' | 'settings';
+export type Tab = 'home' | 'shop' | 'bag' | 'notes' | 'admin' | 'sugar' | 'settings';
 
 interface Store {
   items: Item[];
@@ -41,7 +42,7 @@ export const useStore = () => useContext(StoreCtx);
 
 function parseHash(): { tab: Tab; id: string | null } {
   const [, tab, id] = (location.hash || '#/home').split('/');
-  const t = (['home', 'shop', 'notes', 'admin', 'sugar', 'settings'].includes(tab) ? tab : 'home') as Tab;
+  const t = (['home', 'shop', 'bag', 'notes', 'admin', 'sugar', 'settings'].includes(tab) ? tab : 'home') as Tab;
   return { tab: t, id: id || null };
 }
 
@@ -139,6 +140,7 @@ function AuthScreen() {
 const NAV: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'home', label: '홈', icon: 'home' },
   { tab: 'shop', label: '용품', icon: 'bag' },
+  { tab: 'bag', label: '출산가방', icon: 'case' },
   { tab: 'notes', label: '노트', icon: 'note' },
   { tab: 'admin', label: '신청', icon: 'clip' },
   { tab: 'sugar', label: '혈당', icon: 'drop' },
@@ -189,6 +191,7 @@ function Main({ household }: { household: Household }) {
       <main className="screen">
         {route.tab === 'home' && <Home />}
         {route.tab === 'shop' && <Shop />}
+        {route.tab === 'bag' && <Bag />}
         {route.tab === 'notes' && <Notes />}
         {route.tab === 'admin' && <Admin />}
         {route.tab === 'sugar' && <SugarScreen />}

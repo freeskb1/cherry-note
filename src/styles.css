@@ -118,8 +118,8 @@ html:has(.app), html:has(.app) body { height: 100%; overflow: hidden; overscroll
 .dday-sub { font-size: 13px; opacity: 0.9; }
 .dday-num { font-size: 40px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .dday-right { text-align: right; font-size: 13px; line-height: 1.6; }
-.menus { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.menu-tile { text-decoration: none; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+.menus { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.menu-tile { text-decoration: none; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .ico { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
 .tint-shop { background: var(--accent-soft); color: var(--accent); }
 .tint-note { background: var(--info-soft); color: var(--info); }
@@ -397,3 +397,18 @@ select.fld { appearance: none; background-image: linear-gradient(45deg, transpar
 @media (prefers-reduced-motion: reduce) { .shot-panel { animation: none; } }
 .shot-sub { align-items: center; }
 .shot-howto { margin-left: auto; border: none; background: transparent; color: var(--h2); font-size: 12px; font-weight: 700; padding: 8px 6px; min-height: 36px; }
+
+/* 출산가방: 물품이름 | 수납완료 | 구매필요 */
+.bag-group { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: clip; }
+.bag-head, .bag-row { display: grid; grid-template-columns: minmax(0, 1fr) 60px 60px; align-items: center; padding-right: 6px; }
+.bag-head { position: sticky; top: 0; z-index: 2; background: var(--sunk); min-height: 40px; font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
+.bag-head h2 { margin: 0; padding: 8px 14px; font-size: 14px; color: var(--fg); text-align: left; }
+.bag-row { border-top: 1px solid var(--line); min-height: 56px; }
+.bag-name { align-self: stretch; border: none; background: transparent; text-align: left; padding: 10px 6px 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; }
+.bag-title { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.bag-row.packed .bag-title { color: var(--muted); text-decoration: line-through; }
+.bag-check { align-self: stretch; min-height: 48px; border: none; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; }
+.bag-box { width: 26px; height: 26px; border-radius: 7px; border: 2px solid var(--line-strong); color: var(--card); display: flex; align-items: center; justify-content: center; }
+.bag-box.on { background: var(--ok); border-color: var(--ok); }
+.bag-box.buy.on { background: var(--accent); border-color: var(--accent); }
+.page.bag { padding-bottom: 88px; } /* 마지막 줄 체크박스가 + 버튼에 가리지 않게 */

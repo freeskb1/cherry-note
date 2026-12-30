@@ -15,6 +15,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
+import bagSeed from './bag.json';
 import seed from './seed.json';
 import { hp, randomCode, session } from './session';
 import { DEFAULT_SETTINGS, Lists, Settings, Sugar } from './types';
@@ -299,6 +300,23 @@ export async function applyTemplate(hid: string) {
   );
   batch.set(doc(db, `${base}/meta/lists`), { shopCategories: t.shopCategories?.length ? t.shopCategories : seed.shopCategories, noteTags: seed.noteTags }, { merge: true });
   await batch.commit();
+}
+
+/** 출산가방 기본 목록: 가족마다 딱 한 번만 넣음 (두 폰이 동시에 열어도 중복 없음, 지운 물품이 되살아나지 않음) */
+export async function seedBag() {
+  const flag = doc(db, hp('meta/bag'));
+  if ((await getDoc(flag)).exists()) return;
+  await runTransaction(db, async (tx) => {
+    if ((await tx.get(flag)).exists()) return;
+    const now = Date.now();
+    (bagSeed as { name: string; category: string; qty?: string; memo?: string }[]).forEach((b, i) =>
+      tx.set(doc(collection(db, hp('bag'))), {
+        name: b.name, category: b.category, qty: b.qty || '', memo: b.memo || '',
+        packed: false, buy: false, order: i + 1, createdAt: now, updatedAt: now, updatedBy: '',
+      })
+    );
+    tx.set(flag, { seededAt: now });
+  });
 }
 
 /** 관리자: 우리 가족의 지금 용품·신청 목록을 다른 가족용 기본 데이터로 저장 (상태·메모·가격·구매처·담당 제외) */

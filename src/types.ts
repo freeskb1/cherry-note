@@ -26,6 +26,16 @@ export interface Item extends Meta {
   priority: Priority;
 }
 
+/** 출산가방 물품: 수납완료·구매필요는 서로 독립된 체크 */
+export interface BagItem extends Meta {
+  name: string;
+  category: string;
+  qty?: string;
+  memo?: string;
+  packed: boolean;
+  buy: boolean;
+}
+
 export type AdminStatus = 'todo' | 'doing' | 'done' | 'na';
 export const ADMIN_STATUS: Record<AdminStatus, string> = { todo: '할 일', doing: '진행중', done: '완료', na: '해당없음' };
 export const ADMIN_STATUS_ORDER: AdminStatus[] = ['todo', 'doing', 'done', 'na'];
