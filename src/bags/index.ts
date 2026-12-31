@@ -110,3 +110,15 @@ export const bagOf = (b: { bag?: number }) => b.bag ?? 1;
 export const bagLabel = (id: number) => BAGS.find((x) => x.id === id)?.label || `출산가방${id}`;
 /** 띄어쓰기·기호를 무시한 물품이름 비교용 */
 export const nameKey = (s: string) => s.toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
+
+/** 합산에서 쓰는 분류: 가방마다 다른 분류를 네 가지로 정리 (직접 만든 분류는 그대로) */
+const MERGED = ['병원용', '조리원용', '엄마용품 · 공통', '아기용품'];
+const SEED_CATS = new Set(BAGS.flatMap((b) => b.items.map((i) => i.category)));
+export function mergedCategory(c: string): string {
+  if (!SEED_CATS.has(c)) return c;
+  if (/아기|퇴원 시/.test(c)) return '아기용품';
+  if (/조리원/.test(c)) return '조리원용';
+  if (/병원/.test(c)) return '병원용';
+  return '엄마용품 · 공통';
+}
+export const mergedOrder = (c: string) => (MERGED.includes(c) ? MERGED.indexOf(c) : MERGED.length);
