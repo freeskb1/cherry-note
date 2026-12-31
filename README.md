@@ -3,7 +3,7 @@
 부부 둘이 함께 쓰는 출산 준비 웹앱입니다. 여러 집이 쓸 수 있고, 목록은 집(부부 2명) 안에서만 공유돼요. Vite + React + TypeScript로 만들었고, 데이터와 로그인은 Firebase(무료 Spark 요금제), 배포는 Vercel, 2시간 후 혈당 푸시는 Vercel 함수 + cron-job.org를 씁니다.
 
 - **용품 준비**: 엑셀 체크리스트 106개가 처음 로그인할 때 자동으로 들어가요.
-- **출산가방**: 물품마다 수납완료·구매필요를 체크해요. 처음 열 때 기본 목록이 한 번 들어가고, **용도·꿀팁** 버튼에서 참고 내용을 볼 수 있어요.
+- **출산가방**: 출산가방1~4 목록을 골라 보고, 물품마다 수납완료·구매필요를 체크해요. 처음 열 때 기본 목록이 한 번 들어가고, **용도·꿀팁** 버튼에서 참고 내용을 볼 수 있어요.
 - **정보 노트**
 - **신청·서류**: 22개가 처음 로그인할 때 자동으로 들어가요.
 - **혈당 일지**: 월 달력, 공복과 세 끼 기록, 식사 사진, 식후 2시간 푸시
@@ -185,7 +185,7 @@ Vercel 무료 요금제의 크론은 하루 1번만 돌아서, 1분마다 깨워
 | `users/{uid}` | 내가 속한 집 id, 이름 |
 | `households/{hid}` | 집: 멤버(최대 2명), 이름 |
 | `households/{hid}/items` | 용품 준비 |
-| `households/{hid}/bag` | 출산가방 (수납완료·구매필요 체크) |
+| `households/{hid}/bag` | 출산가방 (수납완료·구매필요 체크). `bag`은 목록 번호, `key`가 같은 물품은 체크를 함께 씀 |
 | `households/{hid}/notes` | 정보 노트 |
 | `households/{hid}/admin` | 신청·서류 |
 | `households/{hid}/sugar` | 혈당 기록. 문서 id는 `YYYY-MM-DD_slot` |
@@ -193,7 +193,7 @@ Vercel 무료 요금제의 크론은 하루 1번만 돌아서, 1분마다 깨워
 | `households/{hid}/meta/settings` | 태명, 예정일, 목표 수치, 홈 중요 개수, 마지막 백업 |
 | `households/{hid}/meta/lists` | 용품 카테고리, 노트 태그 목록 |
 | `households/{hid}/meta/seed` | 기본 체크리스트를 넣었다는 표시 |
-| `households/{hid}/meta/bag` | 출산가방 기본 목록을 넣었다는 표시 |
+| `households/{hid}/meta/bag` | 이미 넣은 출산가방 기본 목록 번호(`lists`). 목록 추가는 `src/bags/index.ts` |
 | `invites/{code}` | 가족 코드 (6자리, 만료 없음, 가족이 2명이 되면 더 못 들어옴) |
 | `templates/default` | 새 가족이 받는 기본 데이터 (용품·신청 목록, 상태·메모 제외) |
 | `alarms` | 보낼 푸시 예약 (집 id 포함) |

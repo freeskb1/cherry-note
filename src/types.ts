@@ -32,6 +32,10 @@ export interface BagItem extends Meta {
   category: string;
   qty?: string;
   memo?: string;
+  /** 목록 번호 (없으면 1) */
+  bag?: number;
+  /** 여러 목록에 겹치는 물품을 묶는 값. 같으면 체크가 함께 바뀜 */
+  key?: string;
   packed: boolean;
   buy: boolean;
 }

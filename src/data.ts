@@ -4,8 +4,11 @@ import {
   collection,
   deleteDoc,
   doc,
+  DocumentReference,
+  DocumentSnapshot,
   getDoc,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   query,
   runTransaction,
@@ -15,10 +18,10 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
-import bagSeed from './bag.json';
+import { BAGS, bagOf, nameKey } from './bags';
 import seed from './seed.json';
 import { hp, randomCode, session } from './session';
-import { DEFAULT_SETTINGS, Lists, Settings, Sugar } from './types';
+import { BagItem, DEFAULT_SETTINGS, Lists, Settings, Sugar } from './types';
 
 export function me(): string {
   return session.name;
@@ -302,21 +305,55 @@ export async function applyTemplate(hid: string) {
   await batch.commit();
 }
 
-/** 출산가방 기본 목록: 가족마다 딱 한 번만 넣음 (두 폰이 동시에 열어도 중복 없음, 지운 물품이 되살아나지 않음) */
-export async function seedBag() {
+/**
+ * 출산가방 기본 목록: 목록마다 가족당 딱 한 번만 넣음 (두 폰이 동시에 열어도 중복 없음, 지운 물품이 되살아나지 않음)
+ * 이미 있는 물품과 겹치면 같은 key로 묶고, 지금 체크 상태를 그대로 가져옴
+ */
+export async function seedBags() {
   const flag = doc(db, hp('meta/bag'));
-  if ((await getDoc(flag)).exists()) return;
+  const missing = (s: DocumentSnapshot) => {
+    const done: number[] = s.exists() ? s.get('lists') || [1] : [];
+    return BAGS.filter((b) => !done.includes(b.id));
+  };
+  if (!missing(await getDoc(flag)).length) return;
+  const col = collection(db, hp('bag'));
+  const ids = (await getDocsFromServer(col)).docs.map((d) => d.ref);
   await runTransaction(db, async (tx) => {
-    if ((await tx.get(flag)).exists()) return;
+    const todo = missing(await tx.get(flag));
+    if (!todo.length) return;
+    const snaps = await Promise.all(ids.map((r) => tx.get(r)));
+    const known = snaps
+      .filter((d) => d.exists())
+      .map((d) => {
+        const b = d.data() as BagItem;
+        // 처음 버전에서 저장된 물품에는 key가 없으므로 기본 목록 이름으로 찾아줌
+        const seeded = BAGS.find((x) => x.id === bagOf(b))?.items.find((x) => x.name === b.name && x.category === b.category);
+        return { ref: d.ref as DocumentReference | null, had: b.key, key: b.key || seeded?.key, name: nameKey(b.name), packed: !!b.packed, buy: !!b.buy };
+      });
     const now = Date.now();
-    (bagSeed as { name: string; category: string; qty?: string; memo?: string }[]).forEach((b, i) =>
-      tx.set(doc(collection(db, hp('bag'))), {
-        name: b.name, category: b.category, qty: b.qty || '', memo: b.memo || '',
-        packed: false, buy: false, order: i + 1, createdAt: now, updatedAt: now, updatedBy: '',
-      })
-    );
-    tx.set(flag, { seededAt: now });
+    todo.forEach((list) => {
+      const added = list.items.map((it, i) => {
+        const same = known.find((k) => k.key === it.key) || known.find((k) => !k.key && k.name === nameKey(it.name));
+        if (same) same.key ||= it.key;
+        const state = { packed: !!same?.packed, buy: !!same?.buy };
+        tx.set(doc(col), {
+          bag: list.id, key: it.key, name: it.name, category: it.category, qty: it.qty || '', memo: it.memo || '',
+          ...state, order: i + 1, createdAt: now, updatedAt: now, updatedBy: '',
+        });
+        return { ref: null, had: it.key, key: it.key, name: nameKey(it.name), ...state };
+      });
+      known.push(...added);
+    });
+    known.forEach((k) => k.ref && k.key && k.key !== k.had && tx.update(k.ref, { key: k.key }));
+    tx.set(flag, { lists: BAGS.map((b) => b.id), seededAt: now }, { merge: true });
   });
+}
+
+/** 출산가방 체크: 다른 목록에 겹치는 물품까지 한꺼번에 바꿈 */
+export async function checkBag(rows: BagItem[], patch: { packed?: boolean; buy?: boolean }) {
+  const batch = writeBatch(db);
+  rows.forEach((r) => batch.update(doc(db, hp('bag'), r.id), { ...patch, updatedBy: me(), updatedAt: Date.now() }));
+  await batch.commit();
 }
 
 /** 관리자: 우리 가족의 지금 용품·신청 목록을 다른 가족용 기본 데이터로 저장 (상태·메모·가격·구매처·담당 제외) */

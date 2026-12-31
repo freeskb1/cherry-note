@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from './firebase';
 import { hp } from './session';
+import { bagLabel } from './bags';
 import { saveSettings } from './data';
 import { ADMIN_STATUS, AdminStatus, PERIOD, Period, SHOP_STATUS, SLOT_LABEL, ShopStatus, Slot } from './types';
 import { downloadBlob, hm, today } from './util';
@@ -32,9 +33,9 @@ export async function backupExcel() {
   );
   sheet(
     bag
-      .sort((a, b) => (a.order ?? 9e15) - (b.order ?? 9e15))
+      .sort((a, b) => (a.bag ?? 1) - (b.bag ?? 1) || (a.order ?? 9e15) - (b.order ?? 9e15))
       .map((r) => ({
-        분류: r.category, 물품이름: r.name, 수량: r.qty || '', 수납완료: r.packed ? 'O' : '', 구매필요: r.buy ? 'O' : '',
+        목록: bagLabel(r.bag ?? 1), 분류: r.category, 물품이름: r.name, 수량: r.qty || '', 수납완료: r.packed ? 'O' : '', 구매필요: r.buy ? 'O' : '',
         메모: r.memo || '', 수정: `${r.updatedBy || ''} ${when(r.updatedAt)}`,
       })),
     '출산가방'

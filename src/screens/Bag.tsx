@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../App';
-import { remove, save, seedBag, useCollection } from '../data';
-import { BAG_TIPS, BAG_TIPS_URL } from '../bagTips';
+import { bagOf, BagList, BAGS, nameKey } from '../bags';
+import { checkBag, remove, save, seedBags, useCollection } from '../data';
 import { BagItem } from '../types';
 import { matches, md } from '../util';
 import { DeleteButton, Empty, Fab, Field, Icon, SearchBox, Seg, Sheet, useToast } from '../ui';
@@ -14,10 +14,25 @@ const FILTERS: { key: Filter; label: string; test: (b: BagItem) => boolean }[] =
   { key: 'packed', label: '수납완료', test: (b) => !!b.packed },
 ];
 const ADD_CAT = '__add__';
+const LAST_BAG = 'cherry.bag';
+
+/** 이 폰에서 마지막으로 본 목록 */
+function lastBag(): number {
+  try {
+    const n = Number(localStorage.getItem(LAST_BAG));
+    if (BAGS.some((b) => b.id === n)) return n;
+  } catch {
+    /* 무시 */
+  }
+  return BAGS[0].id;
+}
 
 export default function Bag() {
   const { ready: storeReady } = useStore();
-  const { rows, ready } = useCollection<BagItem>('bag');
+  const { rows: all, ready } = useCollection<BagItem>('bag');
+  const [bagId, setBagId] = useState(lastBag);
+  const list = BAGS.find((b) => b.id === bagId)!;
+  const rows = useMemo(() => all.filter((b) => bagOf(b) === bagId), [all, bagId]);
   const toast = useToast();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -28,7 +43,7 @@ export default function Bag() {
   // 처음 여는 가족이면 기본 목록을 한 번만 넣음
   useEffect(() => {
     let alive = true;
-    seedBag()
+    seedBags()
       .catch(() => alive && toast('기본 목록을 확인하지 못했어요. 인터넷 연결을 확인해 주세요.'))
       .finally(() => alive && setSeeding(false));
     return () => {
@@ -44,8 +59,19 @@ export default function Bag() {
   const shown = sorted.filter((b) => (q ? matches({ name: b.name, category: b.category, qty: b.qty || '', memo: b.memo || '' }, q) : FILTERS.find((f) => f.key === filter)!.test(b)));
   const packed = rows.filter((b) => b.packed).length;
 
+  const pick = (id: number) => {
+    setBagId(id);
+    try {
+      localStorage.setItem(LAST_BAG, String(id));
+    } catch {
+      /* 무시 */
+    }
+  };
+
+  /** 다른 목록에 겹치는 같은 물품 */
+  const twins = (b: BagItem) => (b.key ? all.filter((x) => x.key === b.key && x.id !== b.id) : []);
   const toggle = (b: BagItem, key: 'packed' | 'buy') => {
-    save('bag', b.id, { [key]: !b[key] }).catch(() => toast('저장하지 못했어요. 다시 눌러 주세요.'));
+    checkBag([b, ...twins(b)], { [key]: !b[key] }).catch(() => toast('저장하지 못했어요. 다시 눌러 주세요.'));
   };
 
   return (
@@ -55,6 +81,9 @@ export default function Bag() {
         <span className="muted push">수납 {packed} / {rows.length}</span>
         <button type="button" className="btn-ghost bag-tip-btn" aria-haspopup="dialog" onClick={() => setTips(true)}>용도·꿀팁</button>
       </div>
+      <select className="fld bag-pick" aria-label="출산가방 목록 고르기" value={bagId} onChange={(e) => pick(Number(e.target.value))}>
+        {BAGS.map((b) => <option key={b.id} value={b.id}>{b.label} · {b.desc}</option>)}
+      </select>
       <SearchBox value={q} onChange={setQ} placeholder="물품·분류·메모 검색" />
       {!q ? (
         <Seg small items={FILTERS.map((f) => ({ key: f.key, label: `${f.label} ${rows.filter(f.test).length}` }))} value={filter} onChange={setFilter} />
@@ -66,8 +95,8 @@ export default function Bag() {
         <Empty title={q ? '찾는 물품이 없어요' : '물품이 없어요'} body={q ? '다른 단어로 찾아보세요.' : undefined} />
       )}
       {cats.map((c) => {
-        const list = shown.filter((b) => b.category === c);
-        if (!list.length) return null;
+        const group = shown.filter((b) => b.category === c);
+        if (!group.length) return null;
         return (
           <section key={c} className="bag-group">
             <div className="bag-head">
@@ -75,46 +104,50 @@ export default function Bag() {
               <span>수납완료</span>
               <span>구매필요</span>
             </div>
-            {list.map((b) => (
+            {group.map((b) => {
+              const also = [...new Set(twins(b).map(bagOf))].filter((n) => n !== bagId).sort();
+              return (
               <div key={b.id} className={'bag-row' + (b.packed ? ' packed' : '')}>
                 <button type="button" className="bag-name" onClick={() => setEditing(b)}>
                   <span className="bag-title">{b.name}{b.qty && <span className="muted small"> {b.qty}</span>}</span>
                   {b.memo && <span className="row-memo">{b.memo}</span>}
+                  {also.length > 0 && <span className="bag-also">가방 {also.join('·')}에도 있어요</span>}
                   {b.updatedBy && <span className="row-by">{b.updatedBy} · {md(b.updatedAt)}</span>}
                 </button>
                 <BagCheck on={b.packed} label={`${b.name} 수납완료`} onToggle={() => toggle(b, 'packed')} />
                 <BagCheck on={b.buy} buy label={`${b.name} 구매필요`} onToggle={() => toggle(b, 'buy')} />
               </div>
-            ))}
+              );
+            })}
           </section>
         );
       })}
 
       <Fab label="물품 추가" onClick={() => setEditing('new')} />
-      <TipsSheet open={tips} onClose={() => setTips(false)} />
-      <BagSheet editing={editing} cats={cats} onClose={() => setEditing(null)} />
+      <TipsSheet list={list} open={tips} onClose={() => setTips(false)} />
+      <BagSheet editing={editing} all={all} bagId={bagId} cats={cats} onClose={() => setEditing(null)} />
     </div>
   );
 }
 
 /** 참고: 제목을 누르면 펼쳐짐 */
-function TipsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function TipsSheet({ list, open, onClose }: { list: BagList; open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose}>
       <div className="sheet-head">
-        <div className="sheet-title">용도·꿀팁</div>
+        <div className="sheet-title">{list.label} 용도·꿀팁</div>
         <button type="button" className="icon-btn" aria-label="닫기" onClick={onClose}><Icon name="x" /></button>
       </div>
-      <div className="hint">병원마다 제공되는 물품이 달라요. 입원안내문을 꼭 확인하세요. 아래는 글쓴이의 경험이라, 약과 통증은 의료진에게 물어보세요.</div>
+      <div className="hint">{list.tipsNote}</div>
       <div className="tips">
-        {BAG_TIPS.map((t) => (
+        {list.tips.map((t) => (
           <details key={t.title}>
             <summary>{t.title}<Icon name="next" size={18} /></summary>
             <ul>{t.points.map((p) => <li key={p}>{p}</li>)}</ul>
           </details>
         ))}
       </div>
-      <a className="hint" href={BAG_TIPS_URL} target="_blank" rel="noreferrer">출처: ourwish.babe 출산가방 리스트 원문 보기 ↗</a>
+      <a className="hint" href={list.source.url} target="_blank" rel="noreferrer">출처: {list.source.label} 원문 보기 ↗</a>
     </Sheet>
   );
 }
@@ -127,7 +160,7 @@ function BagCheck({ on, buy, label, onToggle }: { on?: boolean; buy?: boolean; l
   );
 }
 
-function BagSheet({ editing, cats, onClose }: { editing: BagItem | 'new' | null; cats: string[]; onClose: () => void }) {
+function BagSheet({ editing, all, bagId, cats, onClose }: { editing: BagItem | 'new' | null; all: BagItem[]; bagId: number; cats: string[]; onClose: () => void }) {
   const toast = useToast();
   const isNew = editing === 'new';
   const [f, setF] = useState({ name: '', category: '', qty: '', memo: '' });
@@ -146,7 +179,15 @@ function BagSheet({ editing, cats, onClose }: { editing: BagItem | 'new' | null;
     const category = (newCat ?? f.category).trim();
     if (!name || !category) return;
     // 체크 상태는 건드리지 않음 (그 사이 배우자가 체크했을 수 있음)
-    await save('bag', isNew ? null : (editing as BagItem).id, { ...f, name, category, ...(isNew ? { packed: false, buy: false, order: Date.now() } : {}) });
+    if (isNew) {
+      // 다른 목록에 같은 이름이 있으면 묶어서 체크를 함께 씀
+      const same = all.find((b) => bagOf(b) !== bagId && nameKey(b.name) === nameKey(name));
+      const key = same && (same.key || same.id);
+      if (same && !same.key) await save('bag', same.id, { key });
+      await save('bag', null, { ...f, name, category, bag: bagId, key, packed: !!same?.packed, buy: !!same?.buy, order: Date.now() });
+    } else {
+      await save('bag', (editing as BagItem).id, { ...f, name, category });
+    }
     toast(isNew ? '추가했어요' : '저장했어요');
     onClose();
   };
